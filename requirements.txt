@@ -1,0 +1,24 @@
+# CFP Monitor — Python dependencies
+# Tested with Python 3.10+
+
+# HTTP & scraping
+requests>=2.31.0
+httpx>=0.26.0              # optional async alternative; used in future async mode
+beautifulsoup4>=4.12.0
+lxml>=5.1.0                # faster HTML parser for BeautifulSoup
+
+# Optionals (only needed for specific features)
+# playwright>=1.42.0       # uncomment if USE_PLAYWRIGHT=1 (dynamic JS pages)
+
+# Data
+# (no pandas/numpy required — stdlib only for core data operations)
+
+# CLI
+# (uses stdlib argparse — no click needed)
+
+# Testing
+pytest>=8.0.0
+pytest-cov>=5.0.0
+
+# Dev utilities
+python-dotenv>=1.0.0       # loads .env into os.environ

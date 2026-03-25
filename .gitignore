@@ -1,0 +1,64 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+
+# Virtual environment
+.venv/
+venv/
+env/
+
+# Environment / secrets
+.env
+
+# Data and outputs (generated at runtime)
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/*.db-shm
+data/last_run.json
+data/profiles/
+outputs/*.csv
+outputs/*.json
+outputs/*.md
+outputs/recommendations_*.json
+
+# Logs
+logs/
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# pytest / coverage
+.pytest_cache/
+.coverage
+htmlcov/
+coverage.xml
+*.cover
+
+# Distribution
+wheels/
+*.whl
+MANIFEST
+
+# Playwright
+playwright-report/
+test-results/
+
+# Topic files (user-specific)
+topic.txt

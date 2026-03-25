@@ -1,0 +1,110 @@
+name: Weekly CFP Scrape
+
+on:
+  # Run every Monday at 07:00 UTC
+  schedule:
+    - cron: "0 7 * * 1"
+  # Allow manual trigger from the Actions tab
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Ignore incremental cache and re-fetch all sources"
+        required: false
+        default: "false"
+        type: boolean
+      notify:
+        description: "Send Slack / email notifications after scrape"
+        required: false
+        default: "false"
+        type: boolean
+
+jobs:
+  scrape-and-export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      # ── Checkout ─────────────────────────────────────────────────────────────
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # ── Python setup ─────────────────────────────────────────────────────────
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      # ── Install dependencies ──────────────────────────────────────────────────
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      # ── Restore cached SQLite DB ──────────────────────────────────────────────
+      - name: Restore database cache
+        uses: actions/cache@v4
+        with:
+          path: data/accounting_cfps.db
+          key: cfp-db-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: |
+            cfp-db-${{ runner.os }}-
+
+      # ── Restore run-state cache (incremental scraping) ────────────────────────
+      - name: Restore run-state cache
+        uses: actions/cache@v4
+        with:
+          path: data/last_run.json
+          key: cfp-runstate-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: |
+            cfp-runstate-${{ runner.os }}-
+
+      # ── Scrape ────────────────────────────────────────────────────────────────
+      - name: Scrape SSRN ARN and supplemental sources
+        run: |
+          ARGS=""
+          if [ "${{ github.event.inputs.force }}" = "true" ]; then
+            ARGS="$ARGS --force"
+          fi
+          if [ "${{ github.event.inputs.notify }}" = "true" ]; then
+            ARGS="$ARGS --notify"
+          fi
+          python -m src.main scrape $ARGS
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          EMAIL_NOTIFY_TO: ${{ secrets.EMAIL_NOTIFY_TO }}
+          EMAIL_SMTP_HOST: ${{ secrets.EMAIL_SMTP_HOST }}
+          EMAIL_SMTP_PORT: ${{ secrets.EMAIL_SMTP_PORT }}
+          EMAIL_SMTP_USER: ${{ secrets.EMAIL_SMTP_USER }}
+          EMAIL_SMTP_PASS: ${{ secrets.EMAIL_SMTP_PASS }}
+
+      # ── Re-mark expired records ───────────────────────────────────────────────
+      - name: Mark expired records
+        run: python -m src.main expire
+
+      # ── Export ────────────────────────────────────────────────────────────────
+      - name: Export CSV and JSON
+        run: python -m src.main export
+
+      # ── Generate Markdown summary ─────────────────────────────────────────────
+      - name: Generate weekly summary
+        run: python -m src.main summary
+
+      # ── Upload outputs as artifacts ───────────────────────────────────────────
+      - name: Upload output artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfp-outputs-${{ github.run_id }}
+          path: |
+            outputs/latest_cfps.csv
+            outputs/latest_cfps.json
+            outputs/weekly_summary.md
+          retention-days: 90
+
+      # ── Optionally commit outputs back to repo ─────────────────────────────────
+      # Uncomment the step below if you want outputs committed back to the repo.
+      # - name: Commit updated outputs
+      #   run: |
+      #     git config user.name "github-actions[bot]"
+      #     git config user.email "github-actions[bot]@users.noreply.github.com"
+      #     git add outputs/ data/accounting_cfps.db data/last_run.json || true
+      #     git diff --cached --quiet || git commit -m "chore: auto-update CFP outputs [skip ci]"
+      #     git push
